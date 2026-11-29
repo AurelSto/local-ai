@@ -1,6 +1,6 @@
 # local-ai
 
-Local LLM inference, vision processing, and Retrieval-Augmented Generation (RAG) stack running on `lord-of-the-pings` (Intel Core i5-9500, 16GB DDR4, Ubuntu Linux). No data leaves the machine.
+Local LLM inference, vision processing, and Retrieval-Augmented Generation (RAG) stack running on a self-hosted reference server (Intel Core i5-9500, 16GB DDR4, Ubuntu Linux). Inference and embeddings are configured for local execution without requiring cloud inference APIs. This does not establish that every component operates without external network communication.
 
 ## Architecture
 
@@ -48,9 +48,9 @@ Tested on **Ubuntu Linux**, **Intel Core i5-9500 (6 Cores / 6 Threads @ 3.00GHz)
 
 ## Design Decisions
 
-* **Hybrid Native + Container Split:** Running Ollama directly on bare-metal Ubuntu avoids container overhead and gives `llama.cpp` direct access to the i5-9500's CPU threads and memory bandwidth, while AnythingLLM stays isolated in Docker.
-* **Bridge Networking with Host Gateway:** AnythingLLM runs on an isolated Docker bridge network and communicates with the host Ollama daemon via `host.docker.internal:11434` (`host-gateway`) with zero external API calls, keeping local documents private.
-* **Tailscale-Only Access:** The AnythingLLM port is published on the host's Tailscale address, never on the LAN or the internet. Ollama listens on all interfaces so the container can reach it, and the host firewall allows port `11434` only from the tailnet and the AnythingLLM Docker subnet.
+* **Hybrid Native + Container Split:** Running Ollama directly on bare-metal Ubuntu avoids container overhead and gives `llama.cpp` direct access to the i5-9500's CPU threads and memory bandwidth, while AnythingLLM runs in a separate Docker container.
+* **Bridge Networking with Host Gateway:** AnythingLLM runs on a dedicated Docker bridge network and communicates with the host Ollama daemon via `host.docker.internal:11434` (`host-gateway`). The configured inference and embedding paths are local. External integrations, telemetry, downloads and other outbound communication require separate review.
+* **Intended Network Access:** The AnythingLLM port is configured to bind to the host's Tailscale address. Ollama listens on all interfaces to support container and host-local clients. UFW generally allows `tailscale0` and explicitly allows the AnythingLLM Docker subnet to reach port `11434`. Independent external reachability, Tailnet access policy and Docker isolation testing remain outstanding.
 * **Persistent Data:** Workspaces and vectors live in the external Docker volume `anythingllm_storage`, so recreating the container does not lose data.
 * **Memory Budgeting (16GB RAM):** Measured footprint (see benchmarks above) is ~3.6 GiB for the 7B model and ~1.8 GiB for the 3B model, which lets them run alongside Paperless-ngx, Nginx, and host OS services. Models are loaded on demand rather than kept resident.
 
@@ -69,6 +69,8 @@ docker compose up -d
 
 In `compose.yaml`, replace the port binding with your own Tailscale address (`"<tailscale-ip>:3001:3001"`).
 
+The reference Compose file specifies an AnythingLLM image digest. The inspected running container was created using `mintplexlabs/anythingllm:latest`; live deployment pinning remains unverified.
+
 ### Firewall requirement
 
 Allow the AnythingLLM Docker subnet to reach Ollama, or chat requests will time out:
@@ -77,6 +79,12 @@ Allow the AnythingLLM Docker subnet to reach Ollama, or chat requests will time 
 sudo ufw allow from <anythingllm-subnet> to any port 11434 proto tcp comment 'AnythingLLM to Ollama'
 ```
 
-Find the subnet with `docker network inspect local-ai_default`.
+Find the subnet with `docker network inspect local-ai_default`. Verify the actual subnet before applying the rule. This allowance does not replace review of the general Tailnet firewall policy or establish complete isolation.
 
-Part of the [homelab](https://github.com/AurelSto/homelab) infrastructure.
+## Related repositories and security guidance
+
+- [Homelab infrastructure](https://github.com/AurelSto/homelab): host, networking and container infrastructure.
+- [AI development environment](https://github.com/AurelSto/local-ai-dev): IDE integration, coding models and development-specific optimization.
+- [Shared security policy](https://github.com/AurelSto/homelab/blob/main/SECURITY.md).
+- [Shared security validation](https://github.com/AurelSto/homelab/blob/main/docs/security/security-validation.md).
+
