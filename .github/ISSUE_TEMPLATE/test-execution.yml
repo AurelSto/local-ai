@@ -1,0 +1,66 @@
+name: Test Execution
+description: Record a test execution
+title: '[EX] '
+type: Test Execution
+body:
+- type: markdown
+  attributes:
+    value: Use sanitized information only. Never include credentials, tokens, private
+      logs, personal data or sensitive infrastructure details. Public repository issues
+      are public even when the project is private.
+- type: textarea
+  id: execution-objective
+  attributes:
+    label: Execution objective
+  validations:
+    required: true
+- type: textarea
+  id: related-test-cases
+  attributes:
+    label: Related test cases
+    description: Use issue references such as owner/repository#123. Identify each
+      case and specification revision where known.
+  validations:
+    required: true
+- type: textarea
+  id: test-environment
+  attributes:
+    label: Test environment
+    description: Record actual execution date or unknown, relevant versions, configuration
+      and live, mocked or static method.
+  validations:
+    required: true
+- type: textarea
+  id: actual-results
+  attributes:
+    label: Actual results
+    description: Record per-case outcomes, observed values and acceptance criteria.
+      Distinguish attempts from corrected reruns.
+  validations:
+    required: true
+- type: textarea
+  id: evidence
+  attributes:
+    label: Evidence
+    description: Provide sanitized evidence references and identify missing original
+      outputs. Do not include private paths or credentials.
+  validations:
+    required: false
+- type: textarea
+  id: findings-and-limitations
+  attributes:
+    label: Findings and limitations
+    description: Record warnings, skipped checks, evidence gaps and links to related
+      defects or risks.
+  validations:
+    required: false
+- type: textarea
+  id: conclusion
+  attributes:
+    label: Conclusion
+    description: Summarize the overall outcome and any follow-up. Do not imply untested
+      criteria passed.
+  validations:
+    required: true
+projects:
+- AurelSto/1

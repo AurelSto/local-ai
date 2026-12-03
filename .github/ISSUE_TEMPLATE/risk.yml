@@ -1,0 +1,61 @@
+name: Risk
+description: Record a security or operational risk
+title: '[RISK] '
+type: Risk
+body:
+- type: markdown
+  attributes:
+    value: Use sanitized information only. Never include credentials, tokens, private
+      logs, personal data or sensitive infrastructure details. Public repository issues
+      are public even when the project is private.
+- type: textarea
+  id: risk-description
+  attributes:
+    label: Risk description
+  validations:
+    required: true
+- type: textarea
+  id: potential-impact
+  attributes:
+    label: Potential impact
+  validations:
+    required: true
+- type: textarea
+  id: likelihood-and-exposure
+  attributes:
+    label: Likelihood and exposure
+  validations:
+    required: true
+- type: textarea
+  id: existing-controls
+  attributes:
+    label: Existing controls
+  validations:
+    required: false
+- type: textarea
+  id: proposed-mitigation
+  attributes:
+    label: Proposed mitigation
+  validations:
+    required: false
+- type: textarea
+  id: residual-risk
+  attributes:
+    label: Residual risk
+  validations:
+    required: false
+- type: textarea
+  id: acceptance-rationale
+  attributes:
+    label: Acceptance rationale
+    description: Record the decision, decision date and remaining limitations.
+  validations:
+    required: false
+- type: textarea
+  id: related-evidence
+  attributes:
+    label: Related evidence
+  validations:
+    required: false
+projects:
+- AurelSto/1

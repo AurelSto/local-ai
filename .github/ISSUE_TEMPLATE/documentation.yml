@@ -1,0 +1,42 @@
+name: Documentation
+description: Improve technical documentation
+title: '[DOC] '
+type: Documentation
+body:
+- type: markdown
+  attributes:
+    value: Use sanitized information only. Never include credentials, tokens, private
+      logs, personal data or sensitive infrastructure details. Public repository issues
+      are public even when the project is private.
+- type: textarea
+  id: objective
+  attributes:
+    label: Objective
+  validations:
+    required: true
+- type: textarea
+  id: affected-documents
+  attributes:
+    label: Affected documents
+  validations:
+    required: true
+- type: textarea
+  id: required-changes
+  attributes:
+    label: Required changes
+  validations:
+    required: true
+- type: textarea
+  id: acceptance-criteria
+  attributes:
+    label: Acceptance criteria
+  validations:
+    required: true
+- type: textarea
+  id: references
+  attributes:
+    label: References
+  validations:
+    required: false
+projects:
+- AurelSto/1

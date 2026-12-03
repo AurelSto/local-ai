@@ -1,0 +1,51 @@
+name: Test Case
+description: Reusable test specification
+title: '[TC] '
+type: Test Case
+body:
+- type: markdown
+  attributes:
+    value: Use sanitized information only. Never include credentials, tokens, private
+      logs, personal data or sensitive infrastructure details. Public repository issues
+      are public even when the project is private.
+- type: textarea
+  id: objective
+  attributes:
+    label: Objective
+  validations:
+    required: true
+- type: textarea
+  id: preconditions
+  attributes:
+    label: Preconditions
+  validations:
+    required: false
+- type: textarea
+  id: test-procedure
+  attributes:
+    label: Test procedure
+    description: Provide reproducible steps or safe commands, including cleanup and
+      approval prerequisites.
+  validations:
+    required: true
+- type: textarea
+  id: expected-results
+  attributes:
+    label: Expected results
+  validations:
+    required: true
+- type: textarea
+  id: acceptance-criteria
+  attributes:
+    label: Acceptance criteria
+  validations:
+    required: true
+- type: textarea
+  id: references-and-dependencies
+  attributes:
+    label: References and dependencies
+    description: Link related issues, documentation and prerequisites.
+  validations:
+    required: false
+projects:
+- AurelSto/1

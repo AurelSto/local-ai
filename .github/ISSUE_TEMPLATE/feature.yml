@@ -1,0 +1,42 @@
+name: Feature
+description: Propose new functionality
+title: '[FEAT] '
+type: Feature
+body:
+- type: markdown
+  attributes:
+    value: Use sanitized information only. Never include credentials, tokens, private
+      logs, personal data or sensitive infrastructure details. Public repository issues
+      are public even when the project is private.
+- type: textarea
+  id: background-and-motivation
+  attributes:
+    label: Background and motivation
+  validations:
+    required: true
+- type: textarea
+  id: proposed-functionality
+  attributes:
+    label: Proposed functionality
+  validations:
+    required: true
+- type: textarea
+  id: acceptance-criteria
+  attributes:
+    label: Acceptance criteria
+  validations:
+    required: true
+- type: textarea
+  id: technical-considerations
+  attributes:
+    label: Technical considerations
+  validations:
+    required: false
+- type: textarea
+  id: dependencies
+  attributes:
+    label: Dependencies
+  validations:
+    required: false
+projects:
+- AurelSto/1
