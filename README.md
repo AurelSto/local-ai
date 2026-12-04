@@ -1,90 +1,189 @@
 # local-ai
 
-Local LLM inference, vision processing, and Retrieval-Augmented Generation (RAG) stack running on a self-hosted reference server (Intel Core i5-9500, 16GB DDR4, Ubuntu Linux). Inference and embeddings are configured for local execution without requiring cloud inference APIs. This does not establish that every component operates without external network communication.
+Self-hosted local language model inference, vision processing and
+Retrieval-Augmented Generation (RAG).
+
+The reference server uses an Intel Core i5-9500 (6 cores / 6 threads),
+32 GB DDR4 RAM and Ubuntu Linux. Ollama inference runs on the CPU
+using AVX2, without a dedicated GPU.
 
 ## Architecture
 
-For a complete visual system topology and data flow map, see the [Architecture Overview](ARCHITECTURE.md).
+See [ARCHITECTURE.md](ARCHITECTURE.md) for network paths, storage,
+security boundaries and deployment limitations.
 
-| Layer | Component | Deployment | Role |
-| :--- | :--- | :--- | :--- |
-| **Inference Engine** | Ollama | Native (`systemd`) | Direct CPU/AVX2 execution of quantized GGUF models on port `11434` |
-| **Language Models** | `qwen2.5:3b`, `qwen2.5:7b` | Local Ollama registry | `3b` for low-latency queries; `7b` for deeper reasoning and code tasks |
-| **Vision Model** | `qwen2.5vl:3b` | Local Ollama registry | Multimodal image and document analysis |
-| **Embedding Model** | `nomic-embed-text` | Local Ollama registry | Text vectorization for AnythingLLM RAG workspaces |
-| **UI & RAG Pipeline** | AnythingLLM | Docker (`mintplexlabs/anythingllm`) | Document ingestion, local LanceDB vector store, and chat workspace on port `3001` |
+| Component | Deployment | Purpose |
+| --- | --- | --- |
+| Ollama | Native systemd service | Local inference API on TCP 11434 |
+| `qwen2.5:3b` | Ollama | Lower-latency language tasks |
+| `qwen2.5:7b` | Ollama | More complex language tasks |
+| `qwen2.5vl:3b` | Ollama | Vision and multimodal tasks |
+| `nomic-embed-text` | Ollama | Available local embedding model |
+| AnythingLLM | Docker | Chat, document ingestion and RAG |
 
----
+AnythingLLM uses Ollama for language inference, its native embedding
+engine and local LanceDB vector storage. The installed Ollama embedding
+model is not necessarily the active AnythingLLM embedding provider.
 
-## **Hardware & Performance Benchmarks**
+Development-specific models, IDE configuration and benchmarks are
+maintained in [local-ai-dev](https://github.com/AurelSto/local-ai-dev).
 
-Tested on **Ubuntu Linux**, **Intel Core i5-9500 (6 Cores / 6 Threads @ 3.00GHz)**, and **16GB DDR4 RAM**. Inference is executed locally via CPU-bound Ollama execution.
+## Ollama configuration
 
-### **1. Model Performance & Inference Speed**
-| Model | Parameters / Quantization | Prompt Eval Rate | Generation Speed (Tokens/Sec) | Test Payload / Use Case |
-| :--- | :--- | :--- | :--- | :--- |
-| **Qwen 2.5** | 7B (Q4_K_M) | 5.07 t/s | **5.04 t/s** | 338 tokens generated in 1m 7s (Deep reasoning & code) |
-| **Qwen 2.5** | 3B | 71.80 t/s | **11.83 t/s** | 204 tokens generated in 26.5s (Low-latency queries) |
+Reference configuration as of December 2026:
 
-### **2. System RAM Footprint & Resource Impact**
-| System State | Used RAM | Available RAM | Model RAM Delta |
-| :--- | :--- | :--- | :--- |
-| **Baseline (Idle)** | 6.4 GiB | 8.1 GiB | — |
-| **Active (3B Model Resident)** | 8.2 GiB | 6.4 GiB | **~1.8 GiB** |
-| **Active (7B Model Resident)** | 10.0 GiB | 4.2 GiB | **~3.6 GiB** |
+| Setting | Value |
+| --- | --- |
+| Ollama version | 0.40.14 |
+| `OLLAMA_HOST` | `0.0.0.0` |
+| `OLLAMA_CONTEXT_LENGTH` | `4096` |
+| `OLLAMA_MAX_LOADED_MODELS` | `2` |
+| `OLLAMA_NUM_PARALLEL` | `1` |
+| `OLLAMA_KEEP_ALIVE` | `30m` |
+| `OLLAMA_NO_CLOUD` | `true` |
 
-> **Engineering Takeaway:** On an LGA1151 CPU-bound platform, scaling down from the 7B to the 3B model more than doubles generation speed (**11.83 t/s** vs **5.04 t/s**) and halves the memory residency footprint (**~1.8 GiB** vs **~3.6 GiB**). With the 3B model resident, ~6.4 GiB of system memory remains available (~4.2 GiB with the 7B), leaving headroom for the other container services (Immich, Paperless-ngx, AnythingLLM).
+Models load on demand and may remain resident according to the
+keep-alive configuration and available resources. Individual model
+or request settings can override applicable defaults.
 
----
+The two-model limit supports the shared coding and autocomplete setup.
+It does not guarantee simultaneous residency of arbitrary model
+combinations.
 
-### **Hardware Constraints & Scaling Path**
+Inspect the service and runtime state:
 
-* **Current Limitation (CPU-Bound):** The i5-9500 integrated graphics (UHD 630) cannot accelerate transformer workloads. Inference relies strictly on CPU vector instructions (AVX2) and system RAM bandwidth, limiting efficient local execution to small quantized models (3B–7B parameters).
-* **Impact of a Discrete GPU (VRAM Offloading):** Integrating a discrete GPU would shift model layers entirely into high-bandwidth VRAM, eliminating CPU memory-bandwidth bottlenecks, accelerating generation speeds drastically, and enabling full-layer offload for larger models.
-* **Future Upgrade Roadmap (Planned):** Integration of an **NVIDIA T1000 (4GB or 8GB Low Profile)**.
-  - *Form Factor & Power Fit:* Ideal for the HP SFF chassis, since it requires no external PCIe power cables (drawing under 50W entirely from the slot) and fits low-profile backplates.
+```bash
+systemctl is-active ollama
+ollama --version
+ollama list
+ollama ps
+```
 
----
+## AnythingLLM configuration
 
-## Design Decisions
+| Setting | Value |
+| --- | --- |
+| Inference provider | Ollama |
+| Ollama endpoint | `http://host.docker.internal:11434` |
+| Preferred model | `qwen2.5:7b` |
+| Model token limit | 4096 |
+| Embedding engine | Native |
+| Vector database | LanceDB |
+| Persistent volume | `anythingllm_storage` |
 
-* **Hybrid Native + Container Split:** Running Ollama directly on bare-metal Ubuntu avoids container overhead and gives `llama.cpp` direct access to the i5-9500's CPU threads and memory bandwidth, while AnythingLLM runs in a separate Docker container.
-* **Bridge Networking with Host Gateway:** AnythingLLM runs on a dedicated Docker bridge network and communicates with the host Ollama daemon via `host.docker.internal:11434` (`host-gateway`). The configured inference and embedding paths are local. External integrations, telemetry, downloads and other outbound communication require separate review.
-* **Intended Network Access:** The AnythingLLM port is configured to bind to the host's Tailscale address. Ollama listens on all interfaces to support container and host-local clients. UFW generally allows `tailscale0` and explicitly allows the AnythingLLM Docker subnet to reach port `11434`. Independent external reachability, Tailnet access policy and Docker isolation testing remain outstanding.
-* **Persistent Data:** Workspaces and vectors live in the external Docker volume `anythingllm_storage`, so recreating the container does not lose data.
-* **Memory Budgeting (16GB RAM):** Measured footprint (see benchmarks above) is ~3.6 GiB for the 7B model and ~1.8 GiB for the 3B model, which lets them run alongside Paperless-ngx, Nginx, and host OS services. Models are loaded on demand rather than kept resident.
+The December 2026 configuration assessment confirmed these deployment
+settings and container health. Workspace-specific overrides, end-to-end
+RAG functionality and concurrent inference performance were not
+independently validated during that assessment.
 
----
+## Historical performance benchmarks
 
-## Quick Start
+These measurements were recorded on the previous 16 GB RAM
+configuration, not the current 32 GB configuration.
 
-Run the following commands to verify your Ollama models and launch the stack:
+| Model | Prompt evaluation | Generation | Generated tokens |
+| --- | ---: | ---: | ---: |
+| Qwen 2.5 7B (Q4_K_M) | 5.07 t/s | 5.04 t/s | 338 |
+| Qwen 2.5 3B | 71.80 t/s | 11.83 t/s | 204 |
+
+Reported durations were approximately 67 seconds and 26.5 seconds,
+respectively.
+
+| System state | Used RAM | Available RAM | Approximate delta |
+| --- | ---: | ---: | ---: |
+| Idle | 6.4 GiB | 8.1 GiB | Baseline |
+| 3B resident | 8.2 GiB | 6.4 GiB | 1.8 GiB |
+| 7B resident | 10.0 GiB | 4.2 GiB | 3.6 GiB |
+
+The smaller model achieved higher generation throughput and a lower
+observed memory footprint. Different workloads and model configurations
+limit direct comparisons.
+
+### Hardware upgrade
+
+The December 2026 upgrade increased installed RAM from 16 GB to
+32 GB, with approximately 30.25 GiB usable system memory.
+
+Additional RAM provides greater memory headroom but does not by itself
+establish increased generation throughput.
+
+Post-upgrade coding, autocomplete and context-length measurements
+belong to [local-ai-dev](https://github.com/AurelSto/local-ai-dev).
+The general-purpose model benchmarks above have not been repeated
+as a controlled 32 GB comparison.
+
+A low-profile NVIDIA T1000 (4 GB or 8 GB) remains a potential future
+upgrade, subject to hardware compatibility, VRAM capacity, runtime
+support and measured benefit.
+
+## Quick start
+
+Prerequisites: native Ollama service, Docker with Compose, Tailscale
+and the required local models.
+
+For a new deployment, review the reference Compose configuration,
+replace the port binding with your own Tailscale address
+(`"<tailscale-ip>:3001:3001"`) and configure `.env` before startup.
 
 ```bash
 ollama list
 docker volume create anythingllm_storage
 cp .env.example .env
-docker compose up -d
 ```
 
-In `compose.yaml`, replace the port binding with your own Tailscale address (`"<tailscale-ip>:3001:3001"`).
+Do not overwrite an existing `.env` during maintenance.
 
-The reference Compose file specifies an AnythingLLM image digest. The inspected running container was created using `mintplexlabs/anythingllm:latest`; live deployment pinning remains unverified.
+After reviewing the configuration:
+
+```bash
+docker compose up -d
+docker compose ps
+```
+
+The reference Compose file pins AnythingLLM by image digest.
+The inspected running container uses `mintplexlabs/anythingllm:latest`.
+Reconciliation remains outstanding.
 
 ### Firewall requirement
 
-Allow the AnythingLLM Docker subnet to reach Ollama, or chat requests will time out:
+Inspect the actual AnythingLLM network subnet:
+
+```bash
+docker network inspect local-ai_default
+```
+
+Allow that subnet to reach Ollama, replacing the placeholder with
+the verified subnet:
 
 ```bash
 sudo ufw allow from <anythingllm-subnet> to any port 11434 proto tcp comment 'AnythingLLM to Ollama'
 ```
 
-Find the subnet with `docker network inspect local-ai_default`. Verify the actual subnet before applying the rule. This allowance does not replace review of the general Tailnet firewall policy or establish complete isolation.
+This allowance does not establish complete network isolation.
+Review the shared network security documentation before changing
+listener bindings, firewall rules or Tailnet access policies.
 
-## Related repositories and security guidance
+## Data protection
 
-- [Homelab infrastructure](https://github.com/AurelSto/homelab): host, networking and container infrastructure.
-- [AI development environment](https://github.com/AurelSto/local-ai-dev): IDE integration, coding models and development-specific optimization.
-- [Shared security policy](https://github.com/AurelSto/homelab/blob/main/SECURITY.md).
-- [Shared security validation](https://github.com/AurelSto/homelab/blob/main/docs/security/security-validation.md).
+AnythingLLM workspace data persists in `anythingllm_storage`.
+The current backup policy intentionally excludes this volume and
+reproducible Ollama model files. Reassess coverage before storing
+important data or performing destructive maintenance.
 
+## Testing and evidence
+
+Reusable test cases and historical executions are maintained in
+the [repository issues](https://github.com/AurelSto/local-ai/issues).
+
+Historical execution results describe their original configurations
+and limitations. They are not continuous guarantees of current
+functionality, performance or security.
+
+## Related documentation
+
+- [Homelab infrastructure](https://github.com/AurelSto/homelab)
+- [AI development environment](https://github.com/AurelSto/local-ai-dev)
+- [Network security](https://github.com/AurelSto/homelab/blob/main/docs/security/network-security.md)
+- [Backup and recovery](https://github.com/AurelSto/homelab/blob/main/docs/operations/backup-recovery.md)
+- [Shared security policy](https://github.com/AurelSto/homelab/blob/main/SECURITY.md)
+- [Security validation](https://github.com/AurelSto/homelab/blob/main/docs/security/security-validation.md)
